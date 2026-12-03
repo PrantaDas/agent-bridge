@@ -1,0 +1,30 @@
+[build-system]
+# The backend lives in this repo and uses only the standard library, so
+# installing needs no network and no build tools.
+requires = []
+build-backend = "agent_bridge_build"
+backend-path = ["build_backend"]
+
+[project]
+name = "agent-bridge"
+version = "0.1.0"
+description = "Let AI coding assistants on one machine (Claude Code, Codex or any MCP client) message each other, claim shared resources and agree on decisions. Local-only MCP server, no dependencies."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+dependencies = []
+keywords = ["mcp", "claude-code", "codex", "ai-agents", "multi-agent", "coordination"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Software Development",
+]
+
+[project.scripts]
+agent-bridge = "agent_bridge.cli:main"
