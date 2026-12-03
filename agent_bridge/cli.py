@@ -40,23 +40,24 @@ def _room_arg(args: argparse.Namespace) -> Any:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="agent-bridge",
-        description="Let AI coding assistants on this machine (Claude Code, Codex or any other MCP client) "
-        "message each other, claim shared resources, agree on decisions and share notes. Local only.",
+        description="Let AI coding assistants on this machine message each other, claim shared resources, "
+        "agree on decisions and share notes. Works with any MCP client. Local only.",
     )
     parser.add_argument("--version", action="version", version="agent-bridge %s" % __version__)
     parser.add_argument("--db", help="database path (default ~/.agent-bridge/bridge.db, or $AGENT_BRIDGE_DB)")
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
 
     p = sub.add_parser("serve", help="run the MCP server on stdio (what the assistants start)")
-    p.add_argument("--as", dest="as_name", help="identity, any short lowercase name such as claude, codex or gemini (or $AGENT_BRIDGE_NAME)")
+    p.add_argument("--as", dest="as_name", help="identity: any short lowercase name, such as frontend or tests (or $AGENT_BRIDGE_NAME)")
     p.add_argument("--room", help="room override (default: git root of the folder the server starts in)")
 
-    for name, text in (("install", "register the server with Claude Code and Codex (others: see mcp-config)"),
-                       ("uninstall", "remove the server from Claude Code and Codex")):
+    for name, text in (("install", "register the server with tools that have their own MCP command (see --only); "
+                        "for any other client use mcp-config"),
+                       ("uninstall", "undo install")):
         p = sub.add_parser(name, help=text)
         p.add_argument("--yes", "-y", action="store_true", help="do not ask for confirmation")
         p.add_argument("--dry-run", action="store_true", help="show what would change and stop")
-        p.add_argument("--only", choices=["claude", "codex"], help="only this tool")
+        p.add_argument("--only", choices=["claude", "codex"], help="only this tool (default: every supported tool that is found)")
         if name == "uninstall":
             p.add_argument("--purge", action="store_true", help="also delete the message database")
 
@@ -66,7 +67,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("mcp-config", help="print an MCP config snippet for any other client (Cursor, Gemini CLI, ...)")
     p.add_argument("--as", dest="as_name", required=True, help="the name this client will use, e.g. gemini or cursor")
     p.add_argument("--format", choices=["json", "toml"], default="json",
-                   help="json: the common mcpServers shape (default); toml: Codex-style config.toml")
+                   help="json: the common mcpServers shape (default); toml: for clients configured in TOML")
     p.add_argument("--room", help="pin a room instead of following the git root the client starts in")
 
     p = sub.add_parser("init", help="add a coordination section to this project's agent instruction files")
@@ -129,7 +130,7 @@ def build_parser() -> argparse.ArgumentParser:
 def _identity(value: Optional[str], default: Optional[str]) -> str:
     name = value or os.environ.get("AGENT_BRIDGE_NAME") or default
     if not name:
-        raise BridgeError("say who this server is with --as NAME (for example --as claude) or $AGENT_BRIDGE_NAME")
+        raise BridgeError("say who this server is with --as NAME (for example --as frontend) or $AGENT_BRIDGE_NAME")
     return name
 
 

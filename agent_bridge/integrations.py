@@ -307,7 +307,7 @@ def install(assume_yes: bool, dry_run: bool, only: Optional[str] = None) -> int:
         return 1
     ok = _apply(steps)
     if ok:
-        out("\nDone. Restart Claude Code / reload your editor window so they pick up the new server.")
+        out("\nDone. Restart those tools (or reload your editor window) so they pick up the new server.")
         out("Next, in each project: run `agent-bridge init` to add a short coordination section to CLAUDE.md and AGENTS.md.")
         out("Other MCP clients: `agent-bridge mcp-config --as NAME` prints a snippet for their MCP settings.")
     return 0 if ok else 1
@@ -466,7 +466,7 @@ def doctor(project: Optional[str] = None) -> int:
         problems += 0 if healthy else 1
 
     if not find_claude() and not find_codex():
-        line("--", "assistants", "neither Claude Code nor Codex was found; register other MCP clients by hand "
+        line("--", "assistants", "no tool that `install` supports was found; register MCP clients by hand "
              "(`agent-bridge mcp-config --as NAME` prints the snippet)")
 
     root = find_project_root(project)

@@ -1,6 +1,6 @@
 """A small MCP server: JSON-RPC 2.0 over newline-delimited stdio.
 
-Implements the subset that MCP clients such as Claude Code and Codex use: initialize,
+Implements the subset that MCP clients commonly use: initialize,
 notifications/initialized, ping, tools/list, tools/call (plus empty
 resources/list and prompts/list, and notifications/cancelled for a pending
 wait_for_reply). A reader thread feeds a queue so a blocking tool call can

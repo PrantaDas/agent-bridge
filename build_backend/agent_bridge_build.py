@@ -18,7 +18,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NAME = "agent-bridge"
 DIST = "agent_bridge"
-SUMMARY = "Let AI coding assistants on one machine (Claude Code, Codex or any MCP client) message each other, claim shared resources and agree on decisions. Local-only MCP server, no dependencies."
+SUMMARY = "Let AI coding assistants on one machine message each other, claim shared resources and agree on decisions. Works with any MCP client. Local-only MCP server, no dependencies."
 REQUIRES_PYTHON = ">=3.9"
 LICENSE = "MIT"
 SCRIPTS = {"agent-bridge": "agent_bridge.cli:main"}

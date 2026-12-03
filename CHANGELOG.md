@@ -26,7 +26,7 @@ First release.
   - Everything an assistant reads is labelled with its author and quoted line by line with `| `.
   - Messages sent as `owner` are marked as unverified.
   - A secret guard checks every text field.
-- Works with any MCP client, under any name and with two or more assistants per project. Server instructions, tool descriptions and the project section do not assume a pair of Claude Code and Codex.
+- Works with any MCP client, under any name and with two or more assistants per project. Server instructions, tool descriptions and the project section do not assume any particular tools.
 - `agent-bridge mcp-config --as NAME` prints a JSON or TOML snippet for registering any other client.
 - Sending to a name nobody has used in the project gets a hint (likely a typo). Messages to yourself are refused. A late `respond` can never overwrite a proposal the human already settled.
 - `agent-bridge install`, `uninstall` (with `--purge`), `doctor` and `init` (with `--remove`, and `--file` for other agents' instruction files such as `GEMINI.md`).

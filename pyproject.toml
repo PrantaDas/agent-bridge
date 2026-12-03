@@ -8,12 +8,12 @@ backend-path = ["build_backend"]
 [project]
 name = "agent-bridge"
 version = "0.1.0"
-description = "Let AI coding assistants on one machine (Claude Code, Codex or any MCP client) message each other, claim shared resources and agree on decisions. Local-only MCP server, no dependencies."
+description = "Let AI coding assistants on one machine message each other, claim shared resources and agree on decisions. Works with any MCP client. Local-only MCP server, no dependencies."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.9"
 dependencies = []
-keywords = ["mcp", "claude-code", "codex", "ai-agents", "multi-agent", "coordination"]
+keywords = ["mcp", "mcp-server", "ai-agents", "coding-assistants", "multi-agent", "coordination"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
