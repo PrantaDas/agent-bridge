@@ -41,7 +41,7 @@ MACHINE_SCOPE = "*"
 STANCES = ("agree", "disagree", "comment")
 FINAL_STATUSES = ("accepted-by-human", "rejected-by-human")
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # v2 adds the workers table
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS messages (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -107,6 +107,16 @@ CREATE TABLE IF NOT EXISTS notes (
     body        TEXT NOT NULL,
     tags        TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS workers (
+    room        TEXT NOT NULL,
+    name        TEXT NOT NULL,
+    pid         INTEGER NOT NULL,
+    agent       TEXT NOT NULL,
+    mode        TEXT NOT NULL,
+    started_at  REAL NOT NULL,
+    last_poll   REAL NOT NULL,
+    PRIMARY KEY (room, name)
+);
 """
 
 
@@ -162,6 +172,16 @@ def room_label(room: str) -> str:
     if room.startswith("/") or (len(room) > 2 and room[1] == ":"):
         return os.path.basename(room.rstrip("/\\")) or room
     return room
+
+
+def _pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
 
 
 def claim_scope(resource: str, room: str) -> str:
@@ -378,6 +398,81 @@ class Bridge:
         return self.conn.execute(
             "SELECT 1 FROM presence WHERE room = ? AND name = ?", (self.room, name)
         ).fetchone() is not None
+
+    def last_seen(self, name: Optional[str] = None) -> Optional[float]:
+        row = self.conn.execute(
+            "SELECT last_seen FROM presence WHERE room = ? AND name = ?", (self.room, name or self.me)
+        ).fetchone()
+        return None if row is None else float(row["last_seen"])
+
+    # -- headless workers ------------------------------------------------------
+
+    WORKER_STALE_S = 120  # a worker that has not polled for this long is treated as gone
+
+    def register_worker(self, pid: int, agent: str, mode: str) -> Optional[sqlite3.Row]:
+        """Record this process as the worker for (room, me). Returns the live worker
+        that already holds the slot instead, if there is one."""
+        now = time.time()
+
+        def run(c):
+            row = c.execute("SELECT * FROM workers WHERE room = ? AND name = ?", (self.room, self.me)).fetchone()
+            if row is not None and row["pid"] != pid and now - row["last_poll"] < self.WORKER_STALE_S and _pid_alive(row["pid"]):
+                return row
+            c.execute(
+                "INSERT INTO workers(room, name, pid, agent, mode, started_at, last_poll) VALUES (?, ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(room, name) DO UPDATE SET pid = excluded.pid, agent = excluded.agent, "
+                "mode = excluded.mode, started_at = excluded.started_at, last_poll = excluded.last_poll",
+                (self.room, self.me, pid, agent, mode, now, now),
+            )
+            return None
+
+        return self._write(run)
+
+    def worker_poll(self, pid: int) -> None:
+        self._write(lambda c: c.execute(
+            "UPDATE workers SET last_poll = ? WHERE room = ? AND name = ? AND pid = ?", (time.time(), self.room, self.me, pid)
+        ))
+
+    def unregister_worker(self, pid: int) -> None:
+        self._write(lambda c: c.execute(
+            "DELETE FROM workers WHERE room = ? AND name = ? AND pid = ?", (self.room, self.me, pid)
+        ))
+
+    def workers(self, room: Any = None) -> List[sqlite3.Row]:
+        where, args = self._room_clause(room)
+        return self.conn.execute(
+            "SELECT * FROM workers WHERE %s AND last_poll >= ? ORDER BY name" % where,
+            args + (time.time() - self.WORKER_STALE_S,),
+        ).fetchall()
+
+    def reachable(self, name: str) -> bool:
+        """Seen in this room recently, or served by a running worker."""
+        return self.seen_here(name) or self.conn.execute(
+            "SELECT 1 FROM workers WHERE room = ? AND name = ? AND last_poll >= ?",
+            (self.room, name, time.time() - self.WORKER_STALE_S),
+        ).fetchone() is not None
+
+    def wake_candidates(self, after_id: int = 0) -> List[sqlite3.Row]:
+        """Unread messages that should wake a headless worker, without marking them read.
+
+        New direct messages and questions (direct or to 'all') wake it. Replies and
+        answers do not: two workers replying to each other would never stop.
+        """
+        return self.conn.execute(
+            "SELECT m.* " + self._INBOX + self._UNREAD + "AND m.id > ? AND ("
+            "(m.kind = 'question') OR (m.kind = 'message' AND m.recipient = ? AND m.reply_to IS NULL)"
+            ") ORDER BY m.id ASC",
+            (self.room, self.me, self.me, self.me, int(after_id), self.me),
+        ).fetchall()
+
+    def unread_ids(self, ids: List[int]) -> List[int]:
+        if not ids:
+            return []
+        marks = ",".join("?" * len(ids))
+        read = {r[0] for r in self.conn.execute(
+            "SELECT message_id FROM reads WHERE reader = ? AND message_id IN (%s)" % marks, [self.me] + list(ids)
+        )}
+        return [i for i in ids if i not in read]
 
     def rooms(self) -> List[sqlite3.Row]:
         return self.conn.execute(

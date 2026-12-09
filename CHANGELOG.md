@@ -4,6 +4,16 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+- `agent-bridge worker`: answers the bridge without an open chat.
+  - When a new message or question arrives for a name, it starts that agent non-interactively in the project, sandboxed: `codex exec --sandbox read-only|workspace-write`, `claude -p` with a fixed tool allowlist, or any custom command.
+  - Each run gets its own agent-bridge MCP server with the same name and room.
+  - Replies and answers never wake a worker, so workers cannot loop.
+  - Runs are rate-limited, time-limited and never overlap. A worker waits while a chat is using the same name. There is one worker per name and project.
+  - `who_is_here` and `agent-bridge who` list running workers. Messaging a name that has a worker no longer gets the "unknown name" hint.
+- The database schema is now version 2 (a new `workers` table). It upgrades automatically. Version 0.1.0 refuses to open a version 2 database, so upgrade every copy.
+
 ## [0.1.0] - 2026-12-03
 
 First release.

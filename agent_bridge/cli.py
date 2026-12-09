@@ -70,6 +70,32 @@ def build_parser() -> argparse.ArgumentParser:
                    help="json: the common mcpServers shape (default); toml: for clients configured in TOML")
     p.add_argument("--room", help="pin a room instead of following the git root the client starts in")
 
+    p = sub.add_parser(
+        "worker",
+        help="answer the bridge without an open chat: start an agent headlessly, sandboxed, when it gets messages",
+        description="Watch NAME's inbox in a project. When a new message or question arrives, start the agent "
+        "non-interactively in the project folder, sandboxed, and let it read its inbox and reply. Replies and "
+        "answers never wake it, so workers cannot loop. Use a custom agent with: --agent custom -- CMD ARGS "
+        "(the prompt is sent on stdin; the agent must have the agent-bridge MCP server under the same name).",
+    )
+    p.add_argument("--as", dest="as_name", required=True, help="the name to answer as, e.g. codex")
+    p.add_argument("--agent", choices=["claude", "codex", "custom"], required=True,
+                   help="which agent to start (custom: give the command after --)")
+    p.add_argument("--project", help="project folder (default: git root of the current folder)")
+    p.add_argument("--room", help="room override (default: the project's git root)")
+    p.add_argument("--write", action="store_true",
+                   help="let the agent change files in the project (default: read-only sandbox)")
+    p.add_argument("--allow-tool", dest="allow_tools", action="append", default=[], metavar="TOOL",
+                   help="extra tool the claude agent may use, e.g. 'Bash(npm test)'; repeatable")
+    p.add_argument("--interval", type=float, default=5, help="seconds between inbox checks (default 5)")
+    p.add_argument("--idle-minutes", type=float, default=5,
+                   help="while a chat uses the same name, wait until it has been idle this long (default 5; 0 = never wait)")
+    p.add_argument("--max-runs-per-hour", type=int, default=12, help="rate limit (default 12)")
+    p.add_argument("--timeout", type=float, default=900, help="seconds before a run is stopped (default 900)")
+    p.add_argument("--once", action="store_true", help="check once, run if needed, then exit (for cron/launchd)")
+    p.add_argument("--dry-run", action="store_true", help="print the command and prompt, start nothing")
+    p.add_argument("custom", nargs="*", help=argparse.SUPPRESS)
+
     p = sub.add_parser("init", help="add a coordination section to this project's agent instruction files")
     p.add_argument("--project", help="project folder (default: git root of the current folder)")
     p.add_argument("--file", dest="files", action="append", metavar="PATH",
@@ -156,6 +182,15 @@ def main(argv: Optional[List[str]] = None) -> int:
 
             return run(_identity(args.as_name, None), resolve_room(args.room))
 
+        if args.command == "worker":
+            from agent_bridge import worker
+
+            return worker.main(
+                args.as_name, args.agent, args.project, args.room,
+                "workspace-write" if args.write else "read-only", args.custom, args.allow_tools,
+                args.interval, args.idle_minutes, args.max_runs_per_hour, args.timeout, args.once, args.dry_run,
+            )
+
         if args.command in ("install", "uninstall", "doctor", "init", "mcp-config"):
             from agent_bridge import integrations as ig
 
@@ -207,6 +242,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             for r in rows:
                 where = "  @%s" % room_label(r["room"]) if scope is ALL_ROOMS else ""
                 print("%-12s last seen %ds ago%s" % (r["name"], int(now - r["last_seen"]), where))
+            for w in b.workers(room=scope):
+                where = "  @%s" % room_label(w["room"]) if scope is ALL_ROOMS else ""
+                print("%-12s headless worker (%s, %s, pid %d)%s" % (w["name"], w["agent"], w["mode"], w["pid"], where))
             return 0
 
         if args.command == "claims":

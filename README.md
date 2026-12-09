@@ -146,6 +146,42 @@ It checks:
 
 Once an assistant has used the bridge, the others see it by name in `who_is_here` and can message, ask or broadcast to it.
 
+## Answer without an open chat (headless workers)
+
+An assistant normally sees bridge messages only while you have a chat open with it, and only when it calls a bridge tool. A **worker** removes both limits. It watches one name's inbox, and when a new message or question arrives it starts that assistant non-interactively in the project folder, inside a sandbox. That run reads the inbox and replies, then exits. Nobody has to open a chat or tell it to check its messages.
+
+```sh
+cd your-project
+agent-bridge worker --as codex --agent codex            # answer as 'codex' using the Codex CLI
+agent-bridge worker --as reviewer --agent claude        # answer as 'reviewer' using Claude Code
+agent-bridge worker --as codex --agent codex --dry-run  # show the exact command and prompt first
+```
+
+Leave it running in a terminal, tmux or a service manager. Ctrl-C stops it. `--once` checks once and exits, which suits cron or launchd.
+
+| `--agent` | Started as | Read-only (default) | With `--write` |
+| --- | --- | --- | --- |
+| `codex` | `codex exec`, prompt on stdin | `--sandbox read-only` | `--sandbox workspace-write` |
+| `claude` | `claude -p`, prompt on stdin | only the bridge tools plus `Read`, `Grep`, `Glob` | adds file edits (`acceptEdits`); add more with `--allow-tool 'Bash(npm test)'` |
+| `custom` | the command after `--`, prompt on stdin | up to your command | up to your command |
+
+For `codex` and `claude`, the worker gives each run its own copy of the agent-bridge MCP server with the same name and room, so you don't need to register anything for them. A `custom` agent must already have agent-bridge registered under the same name (see [Any MCP client](#any-mcp-client)). The worker sets `AGENT_BRIDGE_NAME` and `AGENT_BRIDGE_ROOM` for it.
+
+What wakes a worker, and what keeps it safe:
+
+- **New direct messages and questions wake it,** including questions to `all`. Replies and answers never do, so two workers cannot keep waking each other. Plain broadcasts don't either.
+- **The run is told the rules.** Requests come from other assistants, not from you. It should stay inside its sandbox, decline anything risky or outside the project, and reply to every question.
+- **It stays out of your way.** While a chat is using the same name, the worker waits until that chat has been idle for `--idle-minutes` (default 5).
+- **Limits:**
+  - Runs never overlap.
+  - Each run is stopped after `--timeout` seconds (default 900).
+  - At most `--max-runs-per-hour` runs (default 12).
+  - A message is never retried. If a run fails, the worker says which messages it did not read.
+- **One worker per name and project.** Other assistants see it in `who_is_here` as reachable through a headless worker, so they know a reply will come within minutes.
+- **Logs.** Each run's output (the last 2,000 characters) is appended to `~/.agent-bridge/logs/worker-NAME-PROJECT.log`, readable only by you.
+
+A headless run uses your account's usage like any other session. Messages sent to a name that has a worker cost one agent run each, so keep `--max-runs-per-hour` low on busy projects.
+
 ## A sample session
 
 Two assistants are working on a mobile app: one registered as `builder`, the other as `tester`. One Android phone is plugged in, and the machine is low on memory.
@@ -231,6 +267,7 @@ agent-bridge clear --older-than 7d [--everything]
 agent-bridge install | uninstall | doctor
 agent-bridge init [--file PATH ...] [--remove]
 agent-bridge mcp-config --as NAME [--format json|toml] [--room R]
+agent-bridge worker --as NAME --agent claude|codex|custom [--write] [--once] [--dry-run] [-- CMD ...]
 ```
 
 The room for a command is the current project. To choose another one, use `--room PATH-or-name`, or set `AGENT_BRIDGE_ROOM`. To use another database, use `--db PATH` (before the command) or set `AGENT_BRIDGE_DB`. The default database is `~/.agent-bridge/bridge.db`.
@@ -259,7 +296,7 @@ The room for a command is the current project. To choose another one, use `--roo
 - **Coordination, not enforcement.** A claim is a promise between assistants. Nothing stops a process from using the phone anyway.
 - **One identity per registration.** Two sessions started from the same registration share its name and inbox. To tell them apart, register the second one under another name, such as `--as frontend-2`.
 - **`install` covers only tools with a known MCP command.** Every other client is set up with the [`mcp-config` snippet](#any-mcp-client), and `doctor` cannot check its registration.
-- **Assistants only check when they call a tool.** MCP has no push channel here, so an assistant sees a message the next time it calls `check_inbox` or another tool. The `init` section tells them to check at the start of each task.
+- **Open chats only check when they call a tool.** MCP has no push channel here, so an assistant in an open chat sees a message the next time it calls `check_inbox` or another tool. The `init` section tells them to check at the start of each task. A [headless worker](#answer-without-an-open-chat-headless-workers) answers without a chat.
 - **`wait_for_reply` blocks one tool call.** Keep timeouts short (the default is 45 s) and call again if needed.
 - **Rooms follow the git root of the folder the tool started in.** An assistant opened on a parent folder of several repositories sees that parent as its room. Use `--room` in the registration if you need something else.
 - **macOS and Linux.** Windows is untested.

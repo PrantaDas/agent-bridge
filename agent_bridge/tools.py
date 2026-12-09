@@ -357,8 +357,9 @@ TOOLS: List[Dict[str, Any]] = [
         "name": "who_is_here",
         "title": "Who is active",
         "description": (
-            "List assistants that used the bridge in this project in the last few minutes (default %d). Every "
-            "bridge call records your own presence." % DEFAULT_PRESENCE_MINUTES
+            "List assistants that used the bridge in this project in the last few minutes (default %d), and "
+            "those reachable through a headless worker even with no chat open. Every bridge call records your "
+            "own presence." % DEFAULT_PRESENCE_MINUTES
         ),
         "inputSchema": _schema({"minutes": dict(_INT, description="Look-back window in minutes.")}, []),
         "annotations": _ann(True),
@@ -424,7 +425,7 @@ def heads_up(b: Bridge) -> str:
 
 
 def unknown_recipient_hint(b: Bridge, to: str) -> str:
-    if to in (BROADCAST, OWNER) or b.seen_here(to):
+    if to in (BROADCAST, OWNER) or b.reachable(to):
         return ""
     return (
         " Note: nobody named '%s' has used the bridge in this project in the last 7 days, so check the name "
@@ -540,14 +541,21 @@ def call_tool(b: Bridge, name: str, args: Dict[str, Any], should_stop: Optional[
     if name == "who_is_here":
         minutes = _as_int(args.get("minutes"), DEFAULT_PRESENCE_MINUTES, "minutes")
         rows = b.who(minutes)
-        if not rows:
-            return "Nobody in %s in the last %d minutes." % (b.room_label, minutes)
+        workers = b.workers()
         now = time.time()
-        lines = [
-            "%s (last seen %ds ago)%s" % (r["name"], int(now - r["last_seen"]), "  <- you" if r["name"] == b.me else "")
-            for r in rows
-        ]
-        return "Active in %s in the last %d minutes:\n%s" % (b.room_label, minutes, "\n".join(lines))
+        if rows:
+            lines = [
+                "%s (last seen %ds ago)%s" % (r["name"], int(now - r["last_seen"]), "  <- you" if r["name"] == b.me else "")
+                for r in rows
+            ]
+            text = "Active in %s in the last %d minutes:\n%s" % (b.room_label, minutes, "\n".join(lines))
+        else:
+            text = "Nobody in %s in the last %d minutes." % (b.room_label, minutes)
+        if workers:
+            text += "\n\nReachable through a headless worker (it starts when they get a new message or question; " \
+                    "expect a reply within minutes, not seconds):\n" + "\n".join(
+                        "%s (%s, %s)" % (w["name"], w["agent"], w["mode"]) for w in workers)
+        return text
 
     raise KeyError(name)
 
