@@ -7,7 +7,7 @@ backend-path = ["build_backend"]
 
 [project]
 name = "agent-bridge"
-version = "0.1.0"
+version = "0.2.0"
 description = "Let AI coding assistants on one machine message each other, claim shared resources and agree on decisions. Works with any MCP client. Local-only MCP server, no dependencies."
 readme = "README.md"
 license = { text = "MIT" }

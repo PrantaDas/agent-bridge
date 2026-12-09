@@ -5,6 +5,7 @@ import unittest
 
 from tests.helpers import BRIDGE_PY, TempCase, clean_env, make_project
 
+from agent_bridge import __version__
 from agent_bridge.cli import parse_age
 from agent_bridge.store import Bridge, BridgeError
 
@@ -77,7 +78,7 @@ class OwnerCliTests(TempCase):
         self.assertIn("1 decisions", out)
 
     def test_version_and_help(self):
-        self.assertIn("agent-bridge 0.1.0", self.cli("--version")[1])
+        self.assertIn("agent-bridge " + __version__, self.cli("--version")[1])
         self.assertEqual(self.cli()[0], 2)
 
     def test_parse_age(self):

@@ -4,7 +4,7 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-09
 
 - `agent-bridge worker`: answers the bridge without an open chat.
   - When a new message or question arrives for a name, it starts that agent non-interactively in the project, sandboxed: `codex exec --sandbox read-only|workspace-write`, `claude -p` with a fixed tool allowlist, or any custom command.

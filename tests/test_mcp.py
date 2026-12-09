@@ -7,6 +7,7 @@ import unittest
 
 from tests.helpers import BRIDGE_PY, McpClient, TempCase, clean_env, fake, make_project
 
+from agent_bridge import __version__
 from agent_bridge.server import LATEST_PROTOCOL
 
 ALL_TOOLS = {
@@ -40,7 +41,7 @@ class McpTests(TempCase):
         init = c.handshake("2025-06-18")
         self.assertEqual(init["protocolVersion"], "2025-06-18")
         self.assertEqual(init["serverInfo"]["name"], "agent-bridge")
-        self.assertEqual(init["serverInfo"]["version"], "0.1.0")
+        self.assertEqual(init["serverInfo"]["version"], __version__)
         self.assertIn("tools", init["capabilities"])
         self.assertIn("'claude' in project 'project-a'", init["instructions"])
         self.assertEqual(c.request("ping")["result"], {})
